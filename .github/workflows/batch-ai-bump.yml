@@ -21,7 +21,12 @@ jobs:
       - name: Install dependencies
         run: pip install requests
 
-      # 4. 批量为符合条件的失败 PR 打上 request-ai-bump
+      # 4. GitHub 执行机在国外，AtomGit 域名固定解析到香港节点，避免 API 操作失败
+      - name: Point AtomGit domains to Hong Kong node
+        run: |
+          echo "159.138.147.37 api.atomgit.com" | sudo tee -a /etc/hosts
+
+      # 5. 批量为符合条件的失败 PR 打上 request-ai-bump
       - name: Batch AI Bump
         env:
           ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
