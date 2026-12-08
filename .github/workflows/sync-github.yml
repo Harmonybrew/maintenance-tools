@@ -1,0 +1,53 @@
+name: Sync GitHub
+
+on:
+  schedule:
+    # 每天 UTC 19:17（北京时间 03:17）
+    - cron: '17 19 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: sync-github
+  cancel-in-progress: false
+
+jobs:
+  sync-github:
+    # 定时任务只在组织仓库运行，fork 仓库即使启用了工作流也会跳过
+    if: github.repository == 'Harmonybrew/maintenance-tools'
+    runs-on: ubuntu-24.04-arm
+    steps:
+      # 1. 检出代码
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      # 2. 配置 Python
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+
+      # 3. GitHub 执行机在国外，AtomGit 域名固定解析到香港节点
+      - name: Point AtomGit domains to Hong Kong node
+        run: |
+          echo "159.138.147.37 atomgit.com api.atomgit.com" | sudo tee -a /etc/hosts
+
+      # 4. 通过 GitHub App 生成临时 installation token
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.SYNC_APP_ID }}
+          private-key: ${{ secrets.SYNC_APP_PRIVATE_KEY }}
+          owner: Harmonybrew
+          repositories: |
+            docs
+            install
+            brew
+            homebrew-core
+
+      # 5. 同步 AtomGit 仓库到 GitHub 镜像
+      - name: Sync AtomGit to GitHub
+        env:
+          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
+          SYNC_GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: ./sync-github.py
